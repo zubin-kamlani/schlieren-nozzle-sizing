@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Interactive calculator for sizing a convergent-divergent nozzle fed by a compressed-air tank: exit diameter, shock and expansion pressure thresholds, mass flow and blowdown run time.">
+<title>Nozzle sizing calculator</title>
+<style>
+/* Standalone page reset */
+:root{color-scheme:light}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one narrow instrument sheet. Inputs first, then ruled result sections. Numbers in mono, prose in sans. */
+:root{
+  --bg:#f4f6f9; --surface:#ffffff; --ink:#131923; --ink2:#4a5362; --muted:#76808f;
+  --line:#dde2ea; --line2:#c8cfda; --accent:#c9531e; --accent-ink:#ffffff;
+  --under:#d9622b; --over:#2f6fd0; --shock:#7a54c9; --sub:#8a93a3; --perf:#1a8f7e;
+  --band-a:.17;
+  --ok:#17744a; --ok-bg:#e3f3ea; --warn:#8a5200; --warn-bg:#fff2d9; --bad:#a8261f; --bad-bg:#fcebea;
+  --sans:'Inter Tight',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1218; --surface:#161b23; --ink:#e7ebf1; --ink2:#a9b2c0; --muted:#7f8999;
+    --line:#262d38; --line2:#364050; --accent:#f0804a; --accent-ink:#161b23;
+    --under:#ee8450; --over:#5b95ee; --shock:#9d82e8; --sub:#7d8697; --perf:#3cc2ad;
+    --band-a:.22;
+    --ok:#62d19a; --ok-bg:#12281d; --warn:#f0b865; --warn-bg:#2d2210; --bad:#f2928c; --bad-bg:#2e1614;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1218; --surface:#161b23; --ink:#e7ebf1; --ink2:#a9b2c0; --muted:#7f8999;
+  --line:#262d38; --line2:#364050; --accent:#f0804a; --accent-ink:#161b23;
+  --under:#ee8450; --over:#5b95ee; --shock:#9d82e8; --sub:#7d8697; --perf:#3cc2ad;
+  --band-a:.22;
+  --ok:#62d19a; --ok-bg:#12281d; --warn:#f0b865; --warn-bg:#2d2210; --bad:#f2928c; --bad-bg:#2e1614;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--ink);
+  font:15px/1.55 var(--sans);
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:24px 56px;
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+.eyebrow{font:500 11.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+h1{font:600 30px/1.1 var(--sans);letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
+.lede{margin:0;color:var(--ink2);max-width:62ch}
+h2{font:600 13px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line2)}
+section{min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.groups{display:flex;flex-direction:column;gap:18px}
+.gtitle{font:500 11.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label{font-size:13px;color:var(--ink2)}
+.inp{position:relative}
+.inp input{width:100%;height:38px;padding:0 44px 0 10px;font:400 15px var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:6px}
+.inp .unit{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:400 12px var(--mono);color:var(--muted);pointer-events:none}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-size:13px;color:var(--ink2)}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:14px}
+.hint{font-size:12.5px;color:var(--muted);margin:0;min-width:0}
+button{font:500 13px var(--sans);color:var(--ink);background:var(--surface);border:1px solid var(--line2);border-radius:6px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--ink2)}
+.status{border-radius:10px;padding:14px 16px;border:1px solid transparent}
+.status strong{display:block;font-weight:600;margin-bottom:2px}
+.status p{margin:0}
+.status.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.status.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.status.bad{background:var(--bad-bg);color:var(--bad);border-color:var(--bad)}
+.status p,.status strong{color:inherit}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.tile .k{font-size:12.5px;color:var(--ink2)}
+.tile .v{font:500 24px/1.2 var(--mono);margin:4px 0 2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile .s{font:400 12px/1.4 var(--mono);color:var(--muted)}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font:500 11.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;padding:6px 8px;border-bottom:1px solid var(--line2)}
+th:first-child,td:first-child{text-align:left}
+td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;font:400 14px var(--mono);vertical-align:top}
+td:first-child{font:400 14px var(--sans);min-width:150px}
+td .n{display:block;font:400 12px/1.4 var(--sans);color:var(--muted)}
+tr.you td{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:baseline;background:var(--c,var(--ink2))}
+#chartHost{width:100%;min-width:0}
+#chartHost svg{display:block;max-width:100%}
+.b-under{fill:var(--under);fill-opacity:var(--band-a)}
+.b-over{fill:var(--over);fill-opacity:var(--band-a)}
+.b-shock{fill:var(--shock);fill-opacity:var(--band-a)}
+.b-sub{fill:var(--sub);fill-opacity:var(--band-a)}
+.gl{stroke:var(--line);stroke-width:1}
+.ax{stroke:var(--line2);stroke-width:1}
+.tk{font:400 11.5px var(--mono);fill:var(--muted)}
+.ml{font:500 12px var(--mono);fill:var(--ink)}
+.curve{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.floorline{stroke:var(--ink2);stroke-width:1;stroke-dasharray:4 4}
+.mk{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.legend{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 16px;font-size:13px;color:var(--ink2)}
+.legend li{min-width:0}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px;background:var(--c);opacity:.75}
+.cap{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+.probe{display:flex;flex-direction:column;gap:12px}
+.probe input[type=range]{width:100%;accent-color:var(--accent)}
+.sliderrow{display:flex;gap:12px;align-items:center}
+.sliderrow output{font:500 18px var(--mono);min-width:5.5ch;text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;font:500 14px var(--sans);color:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;margin:0;padding:0;list-style:none;font:400 13px var(--mono);color:var(--ink2)}
+.probe p{margin:0;max-width:64ch}
+details.work{border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+details.work>summary{padding:14px 16px;font-weight:500;color:var(--ink)}
+.steps{padding:0 16px 16px;display:flex;flex-direction:column;gap:20px}
+.step h3{font:600 14px/1.3 var(--sans);margin:0 0 6px}
+.eq{font:400 13px/1.6 var(--mono);color:var(--ink);background:var(--bg);border-radius:6px;padding:8px 10px;margin:0 0 8px;overflow-x:auto}
+.calc{font:400 13px/1.7 var(--mono);color:var(--ink2);margin:0;padding:0;list-style:none}
+.calc li{padding-left:0}
+.res{font:500 13.5px var(--mono);color:var(--ink);margin:6px 0 0}
+.fine{font-size:12.5px;color:var(--muted);line-height:1.6}
+.fine ul{margin:6px 0 0;padding-left:18px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Compressible flow · blowdown nozzle</p>
+    <h1>Nozzle sizing calculator</h1>
+    <p class="lede">Enter your air supply and a convergent-divergent nozzle. You get the exit diameter, the tank pressures where the jet changes behavior, the air flow, and how long one tank lasts.</p>
+  </header>
+
+  <section aria-labelledby="h-in">
+    <h2 id="h-in">Your setup</h2>
+    <form class="card groups" id="form" autocomplete="off" onsubmit="return false">
+      <div>
+        <p class="gtitle">Air supply</p>
+        <div class="grid">
+          <div class="field"><label for="vol">Tank volume</label><div class="inp"><input id="vol" type="number" inputmode="decimal" step="any" value="10"><span class="unit">gal</span></div></div>
+          <div class="field"><label for="pmax">Max tank pressure</label><div class="inp"><input id="pmax" type="number" inputmode="decimal" step="any" value="175"><span class="unit">psig</span></div></div>
+          <div class="field"><label for="amb">Room pressure</label><div class="inp"><input id="amb" type="number" inputmode="decimal" step="any" value="14.7"><span class="unit">psia</span></div></div>
+          <div class="field"><label for="temp">Air temperature</label><div class="inp"><input id="temp" type="number" inputmode="decimal" step="any" value="68"><span class="unit">°F</span></div></div>
+        </div>
+      </div>
+      <div>
+        <p class="gtitle">Nozzle</p>
+        <div class="grid">
+          <div class="field"><label for="dthroat">Throat diameter</label><div class="inp"><input id="dthroat" type="number" inputmode="decimal" step="any" value="0.125"><span class="unit">in</span></div></div>
+          <div class="field"><label for="mach">Design exit Mach</label><div class="inp"><input id="mach" type="number" inputmode="decimal" step="any" value="2"><span class="unit">M</span></div></div>
+          <div class="field"><label for="floor">Lowest useful pressure</label><div class="inp"><input id="floor" type="number" inputmode="decimal" step="any" value="40"><span class="unit">psig</span></div></div>
+        </div>
+      </div>
+      <details class="adv">
+        <summary>Gas properties (air by default)</summary>
+        <div class="grid" style="margin-top:12px">
+          <div class="field"><label for="gamma">Ratio of specific heats γ</label><div class="inp"><input id="gamma" type="number" inputmode="decimal" step="any" value="1.4"><span class="unit">γ</span></div></div>
+          <div class="field"><label for="rgas">Gas constant R</label><div class="inp"><input id="rgas" type="number" inputmode="decimal" step="any" value="287"><span class="unit">J/kgK</span></div></div>
+        </div>
+      </details>
+      <div class="bar" style="margin-top:0">
+        <p class="hint">Starts with an example: 10 gal tank, 175 psig, 0.125 in throat, Mach 2.</p>
+        <button type="button" id="reset">Reset to example</button>
+      </div>
+    </form>
+  </section>
+
+  <div id="out" aria-live="polite" style="display:contents"></div>
+
+  <footer class="fine">
+    <p style="margin:0 0 4px"><b style="font-weight:600;color:var(--ink2)">What the model assumes</b></p>
+    <ul>
+      <li>Steady, one-dimensional, isentropic flow of an ideal gas through the nozzle. Friction and boundary layers are ignored.</li>
+      <li>The tank stays at room temperature while it drains. A real blowdown cools the tank, so measured pressure falls faster than the chart.</li>
+      <li>Shock thresholds use the normal shock relations at the design exit Mach number. The separation level uses the empirical rule that flow separates once exit pressure drops below about 40% of room pressure.</li>
+      <li>Relations follow Anderson, Modern Compressible Flow, chapters 3 to 5. Air flow in SCFM is referenced to 14.7 psia and 68 °F.</li>
+    </ul>
+  </footer>
+</main>
+
+<script>
+(function(){
+// PHYSICS-START
+var PSI=6894.757, GAL=3.785411784e-3, RHO_STD=1.2044, M3S_TO_CFM=2118.88;
+function T0T(M,g){return 1+0.5*(g-1)*M*M;}
+function p0p(M,g){return Math.pow(T0T(M,g),g/(g-1));}
+function areaRatio(M,g){return Math.pow((2/(g+1))*T0T(M,g),(g+1)/(2*(g-1)))/M;}
+function chokedFlow(p0,T0,A,g,R){return A*p0/Math.sqrt(T0)*Math.sqrt(g/R)*Math.pow(2/(g+1),(g+1)/(2*(g-1)));}
+function machForRatio(r,g){if(r<=1)return 1;var lo=1,hi=30;for(var i=0;i<120;i++){var m=(lo+hi)/2;if(p0p(m,g)<r)lo=m;else hi=m;}return (lo+hi)/2;}
+function subsonicMach(AR,g){if(AR<=1)return 1;var lo=1e-6,hi=1;for(var i=0;i<120;i++){var m=(lo+hi)/2;if(areaRatio(m,g)>AR)lo=m;else hi=m;}return (lo+hi)/2;}
+function shockP(M,g){return 1+2*g/(g+1)*(M*M-1);}
+function solve(inp){
+  var g=inp.g,R=inp.R,M=inp.M,Pamb=inp.Pamb,Pmax=inp.Pmax;
+  var T0=(inp.T_F-32)*5/9+273.15;
+  var V=inp.V_gal*GAL, d=inp.d_in*0.0254, A=Math.PI/4*d*d;
+  var AR=areaRatio(M,g), d_exit=d*Math.sqrt(AR);
+  var p0_full=Pmax+Pamb, r_full=p0_full/Pamb;
+  var r_perf=p0p(M,g), ps=shockP(M,g), r_shock=r_perf/ps;
+  var Msub=subsonicMach(AR,g), r_choke=p0p(Msub,g), r_sep=0.4*r_perf;
+  function toG(r){return r*Pamb-Pamb;}
+  var mdot=chokedFlow(p0_full*PSI,T0,A,g,R);
+  var m_tank=p0_full*PSI*V/(R*T0), tau=m_tank/mdot;
+  var res={inp:inp,g:g,R:R,M:M,Pamb:Pamb,Pmax:Pmax,floor:inp.floor,T0:T0,V:V,d:d,A:A,AR:AR,d_exit:d_exit,
+    p0_full:p0_full,r_full:r_full,r_perf:r_perf,ps:ps,r_shock:r_shock,Msub:Msub,r_choke:r_choke,r_sep:r_sep,
+    g_perf:toG(r_perf),g_shock:toG(r_shock),g_choke:toG(r_choke),g_sep:toG(r_sep),
+    mdot:mdot,m_tank:m_tank,tau:tau,scfm:mdot/RHO_STD*M3S_TO_CFM,Mmax:machForRatio(r_full,g)};
+  res.tTo=function(gauge){return gauge>=Pmax?0:tau*Math.log(p0_full/(gauge+Pamb));};
+  res.gaugeAt=function(t){return p0_full*Math.exp(-t/tau)-Pamb;};
+  res.t_floor=res.tTo(inp.floor);
+  res.t_perf=res.g_perf<Pmax?res.tTo(res.g_perf):null;
+  return res;
+}
+// PHYSICS-END
+
+var $=function(id){return document.getElementById(id);};
+var state={res:null,slider:null,workOpen:false};
+var DEFAULTS={vol:10,pmax:175,amb:14.7,temp:68,dthroat:0.125,mach:2,floor:40,gamma:1.4,rgas:287};
+var NAMES={V_gal:'tank volume',Pmax:'max tank pressure',Pamb:'room pressure',T_F:'air temperature',d_in:'throat diameter',M:'design Mach number',floor:'lowest useful pressure',g:'γ',R:'the gas constant'};
+function f(x,d){return Number(x).toFixed(d);}
+function sig(x,n){if(!isFinite(x))return '—';return String(parseFloat(Number(x).toPrecision(n||3)));}
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+
+function readInputs(){
+  function num(id){return parseFloat($(id).value);}
+  var inp={V_gal:num('vol'),Pmax:num('pmax'),Pamb:num('amb'),T_F:num('temp'),d_in:num('dthroat'),M:num('mach'),floor:num('floor'),g:num('gamma'),R:num('rgas')};
+  var e=[];
+  Object.keys(inp).forEach(function(k){if(!isFinite(inp[k]))e.push('Enter a number for '+NAMES[k]+'.');});
+  if(e.length)return {ok:false,errors:e};
+  function chk(c,m){if(!c)e.push(m);}
+  chk(inp.V_gal>0&&inp.V_gal<=1000,'Tank volume must be between 0 and 1000 gal.');
+  chk(inp.Pmax>0&&inp.Pmax<=3000,'Max tank pressure must be between 0 and 3000 psig.');
+  chk(inp.Pamb>=5&&inp.Pamb<=16,'Room pressure should be 5 to 16 psia (sea level is 14.7).');
+  chk(inp.T_F>=-40&&inp.T_F<=200,'Air temperature must be between -40 and 200 °F.');
+  chk(inp.d_in>0&&inp.d_in<=4,'Throat diameter must be between 0 and 4 in.');
+  chk(inp.M>=1.05&&inp.M<=6,'Design Mach number must be between 1.05 and 6.');
+  chk(inp.floor>=0&&inp.floor<inp.Pmax,'Lowest useful pressure must be 0 or more and below the max tank pressure.');
+  chk(inp.g>1.05&&inp.g<=1.7,'γ must be between 1.05 and 1.7.');
+  chk(inp.R>100&&inp.R<=700,'The gas constant must be between 100 and 700 J/(kg·K).');
+  return {ok:e.length===0,inp:inp,errors:e};
+}
+
+function classify(res,gauge){
+  var r=(gauge+res.Pamb)/res.Pamb;
+  if(r<res.r_choke)return 'sub';
+  if(r<res.r_shock)return 'shock';
+  if(Math.abs(r-res.r_perf)/res.r_perf<0.04)return 'perf';
+  return r<res.r_perf?'over':'under';
+}
+var LABEL={sub:'Subsonic throughout',shock:'Normal shock inside the nozzle',over:'Overexpanded',perf:'Nearly perfectly expanded',under:'Underexpanded'};
+var COLOR={sub:'var(--sub)',shock:'var(--shock)',over:'var(--over)',perf:'var(--perf)',under:'var(--under)'};
+
+function describe(res,key,gauge){
+  var pe=(gauge+res.Pamb)/res.r_perf;
+  if(key==='sub')return 'The pressure ratio is below '+sig(res.r_choke,3)+', so the throat is not choked. Air speeds up toward the throat and slows down again in the divergent section, like a venturi. The jet leaves subsonic with no shocks.';
+  if(key==='shock')return 'The throat is choked at Mach 1, but the room pushes back too hard for the divergent section to stay supersonic. A normal shock sits inside the nozzle and the air leaves subsonic at room pressure. The shock moves out to the exit plane as tank pressure rises to '+f(res.g_shock,1)+' psig.';
+  if(key==='over')return 'The air stays supersonic and shock-free inside the nozzle, but it leaves at '+f(pe,1)+' psia, below the '+f(res.Pamb,1)+' psia room. The jet compresses first through oblique shocks at the lip, then expands again, repeating as diamonds that weaken downstream.'+(gauge<res.g_sep?' This is below the separation rule of thumb ('+f(res.g_sep,0)+' psig), so a real nozzle may shed the flow from the wall and pull the shock inside.':'');
+  if(key==='perf')return 'Exit pressure matches the room. The jet leaves straight with almost no shock structure, so the diamonds fade out around this pressure.';
+  return 'The air leaves at '+f(pe,1)+' psia, above the '+f(res.Pamb,1)+' psia room. The jet expands first through a fan at the lip, overshoots below room pressure, then recompresses through oblique shocks. This is the strongest diamond pattern.';
+}
+
+function statusHTML(res){
+  var key=classify(res,res.Pmax), tone, head, body;
+  if(key==='under'){
+    tone='ok';head='Tank can pay for Mach '+sig(res.M,3)+'.';
+    body='Full charge gives a pressure ratio of '+sig(res.r_full,3)+' against the '+sig(res.r_perf,3)+' that Mach '+sig(res.M,3)+' needs. The jet starts underexpanded, passes perfect expansion at '+f(res.g_perf,0)+' psig, then runs overexpanded as the tank drains.';
+  }else if(key==='perf'){
+    tone='ok';head='Full charge sits at perfect expansion.';
+    body='The pressure ratio of '+sig(res.r_full,3)+' matches the '+sig(res.r_perf,3)+' Mach '+sig(res.M,3)+' needs. Expect little shock structure at the start, then overexpanded flow as the tank drains.';
+  }else if(key==='over'){
+    tone='warn';head='Tank cannot fully expand to Mach '+sig(res.M,3)+'.';
+    body='Full charge gives a pressure ratio of '+sig(res.r_full,3)+', below the '+sig(res.r_perf,3)+' needed. The jet is overexpanded for the whole run. The highest Mach this tank can fully expand is '+sig(res.Mmax,3)+'.';
+  }else if(key==='shock'){
+    tone='bad';head='A normal shock sits inside the nozzle at full charge.';
+    body='The pressure ratio of '+sig(res.r_full,3)+' is below '+sig(res.r_shock,3)+', so the divergent section cannot stay supersonic. Raise tank pressure or lower the design Mach number.';
+  }else{
+    tone='bad';head='The throat does not choke at full charge.';
+    body='The pressure ratio of '+sig(res.r_full,3)+' is below '+sig(res.r_choke,3)+'. The flow stays subsonic and the mass flow figures below do not apply.';
+  }
+  return '<div class="status '+tone+'"><strong>'+head+'</strong><p>'+body+'</p></div>';
+}
+
+function tilesHTML(res){
+  return '<div class="tiles">'+
+    '<div class="tile"><div class="k">Area ratio A<sub>e</sub>/A*</div><div class="v">'+f(res.AR,3)+'</div><div class="s">for Mach '+sig(res.M,3)+'</div></div>'+
+    '<div class="tile"><div class="k">Exit diameter</div><div class="v">'+f(res.d_exit/0.0254,3)+' in</div><div class="s">'+f(res.d_exit*1000,2)+' mm, throat '+f(res.d*1000,2)+' mm</div></div>'+
+    '<div class="tile"><div class="k">Air flow at full charge</div><div class="v">'+f(res.mdot*1000,1)+' g/s</div><div class="s">about '+f(res.scfm,0)+' SCFM</div></div>'+
+    '<div class="tile"><div class="k">Run time to '+f(res.floor,0)+' psig</div><div class="v">'+f(res.t_floor,1)+' s</div><div class="s">'+f(res.m_tank*1000,0)+' g stored, τ = '+f(res.tau,1)+' s</div></div>'+
+  '</div>';
+}
+
+function ladderHTML(res){
+  var rows=[
+    {n:'Full charge',note:'Start of a run',g:res.Pmax,r:res.r_full,c:'var(--ink2)'},
+    {n:'Perfect expansion',note:'Exit pressure equals room pressure',g:res.g_perf,r:res.r_perf,c:'var(--perf)'},
+    {n:'Separation risk',note:'Rule of thumb: exit pressure under 40% of room',g:res.g_sep,r:res.r_sep,c:'var(--over)'},
+    {n:'Shock reaches exit plane',note:'Below this a normal shock sits inside the nozzle',g:res.g_shock,r:res.r_shock,c:'var(--shock)'},
+    {n:'Throat chokes',note:'Below this the flow stays subsonic',g:res.g_choke,r:res.r_choke,c:'var(--sub)'},
+    {n:'Your lowest useful pressure',note:'From your inputs',g:res.floor,r:(res.floor+res.Pamb)/res.Pamb,c:'var(--accent)',you:true}
+  ];
+  rows.sort(function(a,b){return b.g-a.g;});
+  var h='<div class="tablewrap"><table><thead><tr><th>Event</th><th>Gauge</th><th>P₀/P<sub>b</sub></th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    var over=r.g>res.Pmax+1e-9;
+    h+='<tr'+(r.you?' class="you"':'')+'><td><span class="dot" style="--c:'+r.c+'"></span>'+r.n+'<span class="n">'+r.note+(over?' (above your tank max)':'')+'</span></td><td>'+f(r.g,1)+' psig</td><td>'+f(r.r,2)+'</td></tr>';
+  });
+  return h+'</tbody></table></div>';
+}
+
+function legendHTML(res){
+  function li(k,t){return '<li><span class="sw" style="--c:'+COLOR[k]+'"></span>'+t+'</li>';}
+  return '<ul class="legend">'+
+    li('under','Underexpanded, above '+f(res.g_perf,0)+' psig')+
+    li('over','Overexpanded, '+f(res.g_shock,0)+' to '+f(res.g_perf,0)+' psig')+
+    li('shock','Normal shock in nozzle, '+f(res.g_choke,1)+' to '+f(res.g_shock,1)+' psig')+
+    li('sub','Subsonic, below '+f(res.g_choke,1)+' psig')+
+  '</ul>';
+}
+
+function niceStep(max,count){
+  var raw=max/count, mag=Math.pow(10,Math.floor(Math.log10(raw))), n=raw/mag;
+  var s=n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10;
+  return s*mag;
+}
+
+function drawChart(){
+  var res=state.res, host=$('chartHost');
+  if(!res||!host)return;
+  var W=Math.max(280,Math.floor(host.clientWidth)), H=Math.round(Math.min(340,Math.max(250,W*0.56)));
+  var m={l:44,r:10,t:10,b:30}, iw=W-m.l-m.r, ih=H-m.t-m.b, yMax=res.Pmax;
+  var gEnd=Math.max(res.floor*0.5,Math.min(5,yMax*0.1));
+  var tEnd=res.tau*Math.log(res.p0_full/(gEnd+res.Pamb)); if(!(tEnd>0))tEnd=res.tau;
+  function X(t){return m.l+t/tEnd*iw;} function Y(g){return m.t+(1-g/yMax)*ih;}
+  var s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="img" aria-label="Predicted tank pressure in psig against time in seconds, drawn over bands showing the jet regime at each pressure">';
+  [['sub',0,res.g_choke],['shock',res.g_choke,res.g_shock],['over',res.g_shock,res.g_perf],['under',res.g_perf,yMax]].forEach(function(b){
+    var lo=Math.max(0,Math.min(b[1],yMax)), hi=Math.max(0,Math.min(b[2],yMax));
+    if(hi-lo>0)s+='<rect class="b-'+b[0]+'" x="'+m.l+'" y="'+Y(hi).toFixed(1)+'" width="'+iw+'" height="'+(Y(lo)-Y(hi)).toFixed(1)+'"/>';
+  });
+  var ys=niceStep(yMax,5);
+  for(var g=0;g<=yMax+1e-9;g+=ys){s+='<line class="gl" x1="'+m.l+'" x2="'+(m.l+iw)+'" y1="'+Y(g).toFixed(1)+'" y2="'+Y(g).toFixed(1)+'"/><text class="tk" x="'+(m.l-6)+'" y="'+(Y(g)+4).toFixed(1)+'" text-anchor="end">'+sig(g,3)+'</text>';}
+  var xs=niceStep(tEnd,6);
+  for(var t=0;t<=tEnd+1e-9;t+=xs){s+='<text class="tk" x="'+X(t).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle">'+sig(t,3)+'</text>';}
+  s+='<line class="ax" x1="'+m.l+'" x2="'+(m.l+iw)+'" y1="'+Y(0)+'" y2="'+Y(0)+'"/>';
+  if(res.floor>0&&res.floor<yMax)s+='<line class="floorline" x1="'+m.l+'" x2="'+(m.l+iw)+'" y1="'+Y(res.floor).toFixed(1)+'" y2="'+Y(res.floor).toFixed(1)+'"/>';
+  var pts=[];for(var i=0;i<=120;i++){var tt=i/120*tEnd;pts.push(X(tt).toFixed(1)+','+Y(res.gaugeAt(tt)).toFixed(1));}
+  s+='<polyline class="curve" points="'+pts.join(' ')+'"/>';
+  function mark(t,g,label){
+    var x=X(t),y=Y(g),right=x>m.l+iw*0.6;
+    return '<circle class="mk" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5"/><text class="ml" x="'+(right?x-9:x+9).toFixed(1)+'" y="'+(right?y+19:y-10).toFixed(1)+'" text-anchor="'+(right?'end':'start')+'">'+label+'</text>';
+  }
+  if(res.t_perf!==null&&res.t_perf<tEnd&&res.t_perf>0)s+=mark(res.t_perf,res.g_perf,f(res.t_perf,1)+' s to perfect expansion');
+  if(res.t_floor<=tEnd&&res.t_floor>0)s+=mark(res.t_floor,res.floor,f(res.t_floor,1)+' s to '+f(res.floor,0)+' psig');
+  s+='</svg>';
+  host.innerHTML=s;
+}
+
+function probeHTML(res,gauge){
+  var key=classify(res,gauge), p0=gauge+res.Pamb, r=p0/res.Pamb;
+  var facts=[];
+  facts.push('<li>P₀ = '+f(p0,1)+' psia</li>','<li>P₀/P<sub>b</sub> = '+f(r,2)+'</li>');
+  if(r>=res.r_shock)facts.push('<li>P<sub>e</sub> = '+f(p0/res.r_perf,1)+' psia ('+f(p0/res.r_perf/res.Pamb,2)+' × room)</li>');
+  if(r>=res.r_choke){facts.push('<li>Flow = '+f(res.mdot*1000*p0/res.p0_full,1)+' g/s</li>');}
+  facts.push('<li>Time into run = '+f(res.tTo(gauge),1)+' s</li>');
+  return '<div class="chip"><span class="dot" style="--c:'+COLOR[key]+'"></span>'+LABEL[key]+'</div>'+
+    '<ul class="facts">'+facts.join('')+'</ul><p>'+describe(res,key,gauge)+'</p>';
+}
+
+function stepsHTML(res){
+  var g=res.g,M=res.M,Pamb=res.Pamb,k=(g-1)/2,inner=1+k*M*M,c=2/(g+1),base=c*inner,ex=(g+1)/(2*(g-1)),pw=Math.pow(base,ex);
+  var rt=Math.sqrt(res.AR), dI=res.inp.d_in;
+  var Pa=res.p0_full*PSI, Rg=res.R, K1=Math.sqrt(g/(Rg*res.T0)), K2=Math.pow(2/(g+1),ex);
+  var Astar_mm2=res.A*1e6, ex2=g/(g-1);
+  function li(t){return '<li>'+t+'</li>';}
+  function step(title,eq,lines,result){return '<div class="step"><h3>'+title+'</h3><p class="eq">'+eq+'</p><ul class="calc">'+lines.map(li).join('')+'</ul><p class="res">'+result+'</p></div>';}
+  var h='<div class="steps">';
+  h+=step('Step 1 · Area ratio from the design Mach number',
+    'A/A* = (1/M) · [ (2/(γ+1)) · (1 + ((γ−1)/2) · M²) ]<sup>(γ+1)/(2(γ−1))</sup>',
+    ['(γ−1)/2 = ('+sig(g,4)+' − 1)/2 = '+sig(k,4),
+     '1 + ((γ−1)/2)·M² = 1 + '+sig(k,4)+' × '+sig(M*M,4)+' = '+sig(inner,4),
+     '2/(γ+1) = 2/'+sig(g+1,4)+' = '+sig(c,4),
+     'bracket = '+sig(c,4)+' × '+sig(inner,4)+' = '+sig(base,4),
+     'exponent = '+sig(g+1,4)+'/'+sig(2*(g-1),4)+' = '+sig(ex,4),
+     'bracket<sup>exponent</sup> = '+sig(base,4)+'<sup>'+sig(ex,4)+'</sup> = '+sig(pw,4),
+     'A/A* = '+sig(pw,4)+' / '+sig(M,4)+' = '+sig(res.AR,5)],
+    'A/A* = '+sig(res.AR,4));
+  h+=step('Step 2 · Exit diameter',
+    'd<sub>e</sub> = d* · √(A/A*)',
+    ['√'+sig(res.AR,4)+' = '+sig(rt,4),
+     'd<sub>e</sub> = '+sig(dI,4)+' in × '+sig(rt,4)+' = '+sig(res.d_exit/0.0254,4)+' in'],
+    'd<sub>e</sub> = '+sig(res.d_exit*1000,4)+' mm');
+  h+=step('Step 3 · Tank pressure in absolute terms',
+    'P₀ = P<sub>gauge</sub> + P<sub>room</sub>',
+    ['P₀ = '+sig(res.Pmax,5)+' + '+sig(Pamb,4)+' = '+sig(res.p0_full,5)+' psia',
+     'P₀/P<sub>b</sub> = '+sig(res.p0_full,5)+' / '+sig(Pamb,4)+' = '+sig(res.r_full,4)],
+    'Full charge ratio = '+sig(res.r_full,3));
+  h+=step('Step 4 · Perfect expansion pressure',
+    'P₀/P<sub>e</sub> = (1 + ((γ−1)/2) · M²)<sup>γ/(γ−1)</sup>',
+    ['1 + ((γ−1)/2)·M² = '+sig(inner,4)+' (from step 1)',
+     'exponent γ/(γ−1) = '+sig(g,4)+'/'+sig(g-1,4)+' = '+sig(ex2,4),
+     'P₀/P<sub>e</sub> = '+sig(inner,4)+'<sup>'+sig(ex2,4)+'</sup> = '+sig(res.r_perf,4),
+     'Perfect expansion when P<sub>e</sub> = P<sub>b</sub>, so P₀ = '+sig(res.r_perf,4)+' × '+sig(Pamb,4)+' = '+sig(res.r_perf*Pamb,5)+' psia',
+     'Gauge = '+sig(res.r_perf*Pamb,5)+' − '+sig(Pamb,4)+' = '+sig(res.g_perf,4)+' psig'],
+    'Perfect expansion at '+sig(res.g_perf,4)+' psig');
+  h+=step('Step 5 · Where the shocks appear',
+    'p₂/p₁ = 1 + (2γ/(γ+1)) · (M² − 1)',
+    ['Normal shock pressure jump at Mach '+sig(M,4)+': 1 + ('+sig(2*g,4)+'/'+sig(g+1,4)+') × ('+sig(M*M,4)+' − 1) = '+sig(res.ps,4),
+     'Shock at the exit plane: P₀/P<sub>b</sub> = '+sig(res.r_perf,4)+' / '+sig(res.ps,4)+' = '+sig(res.r_shock,4)+', which is '+sig(res.g_shock,4)+' psig',
+     'Throat just chokes when the nozzle runs fully subsonic at A/A* = '+sig(res.AR,4)+': subsonic Mach = '+sig(res.Msub,4),
+     'P₀/P<sub>b</sub> = (1 + '+sig(k,4)+' × '+sig(res.Msub*res.Msub,4)+')<sup>'+sig(ex2,4)+'</sup> = '+sig(res.r_choke,4)+', which is '+sig(res.g_choke,4)+' psig'],
+    'Normal shock in nozzle between '+sig(res.g_choke,3)+' and '+sig(res.g_shock,3)+' psig');
+  h+=step('Step 6 · Choked mass flow at full charge',
+    'ṁ = A* · P₀ · √(γ/(R·T₀)) · (2/(γ+1))<sup>(γ+1)/(2(γ−1))</sup>',
+    ['A* = (π/4) × ('+sig(dI*0.0254,4)+' m)² = '+sig(Astar_mm2,4)+' mm²',
+     'P₀ = '+sig(res.p0_full,5)+' psia × 6894.757 = '+sig(Pa,5)+' Pa',
+     'T₀ = ('+sig(res.inp.T_F,4)+' − 32) × 5/9 + 273.15 = '+sig(res.T0,5)+' K',
+     '√(γ/(R·T₀)) = √('+sig(g,4)+' / ('+sig(Rg,4)+' × '+sig(res.T0,5)+')) = '+sig(K1,4),
+     '(2/(γ+1))<sup>'+sig(ex,4)+'</sup> = '+sig(c,4)+'<sup>'+sig(ex,4)+'</sup> = '+sig(K2,4),
+     'ṁ = '+sig(res.A,4)+' m² × '+sig(Pa,5)+' Pa × '+sig(K1,4)+' × '+sig(K2,4)+' = '+sig(res.mdot,4)+' kg/s'],
+    'ṁ = '+sig(res.mdot*1000,4)+' g/s');
+  h+=step('Step 7 · Stored air and run time',
+    'm = P₀V/(R·T₀) &nbsp;·&nbsp; τ = m/ṁ &nbsp;·&nbsp; t = τ · ln(P₀/P)',
+    ['V = '+sig(res.inp.V_gal,4)+' gal × 0.003785 = '+sig(res.V,4)+' m³',
+     'm = '+sig(Pa,5)+' × '+sig(res.V,4)+' / ('+sig(Rg,4)+' × '+sig(res.T0,5)+') = '+sig(res.m_tank,4)+' kg',
+     'τ = '+sig(res.m_tank,4)+' / '+sig(res.mdot,4)+' = '+sig(res.tau,4)+' s',
+     'To reach '+sig(res.floor,4)+' psig ('+sig(res.floor+Pamb,5)+' psia): t = '+sig(res.tau,4)+' × ln('+sig(res.p0_full,5)+'/'+sig(res.floor+Pamb,5)+') = '+sig(res.t_floor,4)+' s'+
+       (res.t_perf!==null?'<br>To reach perfect expansion ('+sig(res.g_perf+Pamb,5)+' psia): t = '+sig(res.tau,4)+' × ln('+sig(res.p0_full,5)+'/'+sig(res.g_perf+Pamb,5)+') = '+sig(res.t_perf,4)+' s':'')],
+    'Run time to '+sig(res.floor,3)+' psig = '+sig(res.t_floor,3)+' s');
+  return h+'</div>';
+}
+
+function render(){
+  var rd=readInputs(), out=$('out');
+  if(!rd.ok){out.innerHTML='<div class="status bad" style="grid-column:1/-1"><strong>Check your inputs</strong><p>'+rd.errors.map(esc).join(' ')+'</p></div>';state.res=null;return;}
+  var res=solve(rd.inp); state.res=res;
+  var key0=classify(res,res.Pmax);
+  var parts=[];
+  parts.push('<section class="wrap" style="gap:12px">'+statusHTML(res)+'</section>');
+  if(key0==='sub'){
+    parts.push('<section><h2>Pressure ladder</h2>'+ladderHTML(res)+'</section>');
+    out.innerHTML=parts.join('');
+    return;
+  }
+  parts.push('<section><h2>Headline numbers</h2>'+tilesHTML(res)+'</section>');
+  parts.push('<section><h2>Pressure ladder</h2>'+ladderHTML(res)+'<p class="cap">Gauge pressure is what your dial reads. P₀/P<sub>b</sub> is tank pressure over room pressure, both absolute.</p></section>');
+  parts.push('<section><h2>One tank, start to finish</h2><div id="chartHost"></div>'+legendHTML(res)+'<p class="cap">Vertical: tank pressure in psig. Horizontal: seconds after the valve opens. Dashed line: your lowest useful pressure.</p></section>');
+  if(state.slider===null||state.slider>res.Pmax)state.slider=Math.round(res.Pmax*0.6);
+  parts.push('<section><h2>What is the jet doing at…</h2><div class="card probe"><div class="sliderrow"><input id="gauge" type="range" min="0" max="'+Math.ceil(res.Pmax)+'" step="1" value="'+state.slider+'" aria-label="Tank gauge pressure in psig"><output id="gaugeOut" for="gauge">'+state.slider+' psig</output></div><div id="probeBody" class="probe">'+probeHTML(res,state.slider)+'</div></div></section>');
+  parts.push('<section><h2>The math</h2><details class="work" id="work"'+(state.workOpen?' open':'')+'><summary>Show the work, step by step with your numbers</summary>'+stepsHTML(res)+'</details></section>');
+  out.innerHTML=parts.join('');
+  var sl=$('gauge');
+  sl.addEventListener('input',function(){
+    state.slider=+sl.value;
+    $('gaugeOut').textContent=state.slider+' psig';
+    $('probeBody').innerHTML=probeHTML(state.res,state.slider);
+  });
+  $('work').addEventListener('toggle',function(){state.workOpen=$('work').open;});
+  drawChart();
+}
+
+$('form').addEventListener('input',render);
+$('reset').addEventListener('click',function(){
+  Object.keys(DEFAULTS).forEach(function(id){$(id).value=DEFAULTS[id];});
+  state.slider=null;render();
+});
+var rz=null;
+window.addEventListener('resize',function(){cancelAnimationFrame(rz);rz=requestAnimationFrame(drawChart);});
+render();
+})();
+</script>
+</body>
+</html>
